@@ -11,6 +11,7 @@ const STRINGS = {
     login_rate: 'Too many failed attempts. Please try again later.',
     login_failed: 'Sign in failed.',
     login_network: 'Network error. Please try again.',
+    login_required: 'Please fill this in.',
   },
   de: {
     login_sub: 'Melde dich an, um fortzufahren.',
@@ -21,6 +22,7 @@ const STRINGS = {
     login_rate: 'Zu viele Fehlversuche. Bitte versuche es später erneut.',
     login_failed: 'Anmeldung fehlgeschlagen.',
     login_network: 'Netzwerkfehler. Bitte versuche es erneut.',
+    login_required: 'Bitte ausfüllen.',
   },
 };
 
@@ -67,4 +69,25 @@ form.addEventListener('submit', async (e) => {
     errorBox.textContent = t('login_network');
     errorBox.hidden = false;
   }
+});
+
+// Cancelling the event keeps the browser's own validation bubble away.
+form.addEventListener('invalid', (e) => {
+  e.preventDefault();
+  const input = e.target;
+  input.setAttribute('aria-invalid', 'true');
+  if (!input.nextElementSibling?.classList.contains('field-error')) {
+    const msg = document.createElement('p');
+    msg.className = 'field-error';
+    msg.setAttribute('role', 'alert');
+    msg.textContent = t('login_required');
+    input.after(msg);
+  }
+  if (!form.querySelector('[aria-invalid="true"]:focus')) form.querySelector('[aria-invalid="true"]').focus();
+}, true);
+form.addEventListener('input', (e) => {
+  const input = e.target;
+  if (!input.validity.valid) return;
+  input.removeAttribute('aria-invalid');
+  if (input.nextElementSibling?.classList.contains('field-error')) input.nextElementSibling.remove();
 });

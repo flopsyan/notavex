@@ -1451,7 +1451,7 @@ async function persistChecklistContent(m, content) {
     patchMemo(upd);
     rebuildCard(upd);
     if (modalMemo && modalMemo.id === upd.id) refreshModalBody(upd);
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
   finally { pendingSaves--; }
 }
 
@@ -1498,7 +1498,7 @@ async function toggleChecklistCollapse(m, key) {
     patchMemo(upd);
     rebuildCard(upd);
     if (modalMemo && modalMemo.id === upd.id) refreshModalBody(upd);
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // ===================================================================
@@ -1843,7 +1843,7 @@ async function togglePin(m) {
     const upd = await api('POST', `/memos/${m.id}/pin`, { pinned: !m.pinned });
     patchMemo(upd);
     render();
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 async function setColor(m, color) {
@@ -1857,7 +1857,7 @@ async function setColor(m, color) {
       render();
     }
     relayoutAll();
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 async function setLabels(m, next) {
@@ -1866,7 +1866,7 @@ async function setLabels(m, next) {
     patchMemo(upd);
     render();
     loadMeta();
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 async function setArchived(m, archived) {
@@ -1876,7 +1876,7 @@ async function setArchived(m, archived) {
     state.all = state.all.filter((x) => x.id !== m.id);
     render();
     loadMeta();
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 async function trashMemo(m) {
@@ -1885,7 +1885,7 @@ async function trashMemo(m) {
     state.all = state.all.filter((x) => x.id !== m.id);
     render();
     loadMeta();
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 async function restoreFromTrash(m) {
@@ -1894,17 +1894,17 @@ async function restoreFromTrash(m) {
     state.all = state.all.filter((x) => x.id !== m.id);
     render();
     loadMeta();
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 async function deleteForever(m) {
-  if (!confirm(t('confirm_delete_forever'))) return;
+  if (!(await confirmDialog(t('confirm_delete_forever'), t('delete_forever')))) return;
   try {
     await api('DELETE', '/memos/' + m.id);
     state.all = state.all.filter((x) => x.id !== m.id);
     render();
     loadMeta();
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 async function duplicateMemo(m) {
@@ -1916,17 +1916,17 @@ async function duplicateMemo(m) {
       render();
     }
     loadMeta();
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 async function emptyTrash() {
-  if (!confirm(t('confirm_empty_trash'))) return;
+  if (!(await confirmDialog(t('confirm_empty_trash'), t('empty_trash')))) return;
   try {
     await api('POST', '/memos/trash/empty');
     state.all = [];
     render();
     loadMeta();
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 async function toggleTask(m, taskIndex) {
@@ -1936,7 +1936,7 @@ async function toggleTask(m, taskIndex) {
     const upd = await api('PUT', '/memos/' + m.id, { content });
     patchMemo(upd);
     rebuildCard(upd);
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // ---- image mutations (persist + re-render card & modal) ----
@@ -1947,7 +1947,7 @@ async function setMemoImages(m, images) {
     patchMemo(upd);
     rebuildCard(upd);
     if (modalMemo && modalMemo.id === upd.id) { modalMemo = upd; renderModalImages(upd); }
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 function addImagesToMemo(m, urls) {
@@ -2263,7 +2263,7 @@ async function closeModal() {
     patchMemo(upd);
     rebuildCard(upd);
     loadMeta();
-  } catch (err) { alert(err.message); }
+  } catch (err) { notify(err.message); }
 }
 
 // Best-effort flush of in-progress modal edits when the page is closing
@@ -2412,7 +2412,7 @@ async function moveCard(id, afterId) {
     const upd = await api('POST', `/memos/${id}/move`, { afterId });
     patchMemo(upd);
   } catch (err) {
-    alert(err.message);
+    notify(err.message);
     await loadMemos(); // resync on failure
     render();
   }
@@ -2730,7 +2730,7 @@ async function commitComposer() {
         render();
       }
       loadMeta();
-    } catch (err) { alert(err.message); }
+    } catch (err) { notify(err.message); }
   }
 }
 
@@ -2884,6 +2884,72 @@ function buildDialog(titleText) {
   document.body.appendChild(backdrop);
   document.body.classList.add('modal-open');
   return { body, close };
+}
+
+// Stand-ins for the browser's confirm() and alert().
+function confirmDialog(text, action) {
+  return new Promise((resolve) => {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'dialog-backdrop';
+    const dialog = document.createElement('div');
+    dialog.className = 'dialog dialog-ask';
+    dialog.setAttribute('role', 'alertdialog');
+    dialog.setAttribute('aria-modal', 'true');
+    const body = document.createElement('div');
+    body.className = 'dialog-body';
+    const p = document.createElement('p');
+    p.className = 'ask-text';
+    p.textContent = text;
+    const actions = document.createElement('div');
+    actions.className = 'dialog-actions';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'text-btn';
+    cancel.textContent = t('cancel');
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.className = 'btn-primary danger';
+    ok.textContent = action;
+    actions.append(cancel, ok);
+    body.append(p, actions);
+    dialog.appendChild(body);
+    backdrop.appendChild(dialog);
+
+    const done = (answer) => {
+      backdrop.remove();
+      document.removeEventListener('keydown', onKey, true);
+      if (!document.querySelector('.dialog-backdrop, .modal-backdrop')) document.body.classList.remove('modal-open');
+      resolve(answer);
+    };
+    // Immediate: an editor modal underneath listens for Escape on the same target.
+    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); done(false); } };
+    cancel.addEventListener('click', () => done(false));
+    ok.addEventListener('click', () => done(true));
+    backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) backdrop._down = true; });
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop && backdrop._down) done(false);
+      backdrop._down = false;
+    });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(backdrop);
+    document.body.classList.add('modal-open');
+    cancel.focus();
+  });
+}
+
+let toastTimer;
+function notify(text) {
+  let el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    el.setAttribute('role', 'alert');
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 5000);
 }
 
 function settingRow(labelText, control) {
@@ -3046,7 +3112,7 @@ function renderUserList(list, users, refresh, showMsg) {
 
     const del = iconButton('trash', t('remove'), async () => {
       const self = state.user && u.id === state.user.id;
-      if (!confirm(self ? t('confirm_delete_self') : t('confirm_delete_user'))) return;
+      if (!(await confirmDialog(self ? t('confirm_delete_self') : t('confirm_delete_user'), t('remove')))) return;
       try {
         const res = await fetch('/api/users/' + u.id, { method: 'DELETE' });
         if (res.status === 204) {

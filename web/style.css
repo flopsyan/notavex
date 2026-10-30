@@ -395,6 +395,33 @@ a { color: inherit; }
   padding: 2px 0;
   border-radius: 4px;
 }
+/* Checkboxes are drawn here, so no browser control shows (size is :where() so touch rules can enlarge it). */
+:where(input[type="checkbox"]) { width: 18px; height: 18px; }
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  margin: 0;
+  background: var(--surface);
+  border: 1.5px solid var(--muted);
+  border-radius: 4px;
+  cursor: pointer;
+}
+input[type="checkbox"]:hover { border-color: var(--text); }
+input[type="checkbox"]:checked { background: var(--text); border-color: var(--text); }
+input[type="checkbox"]:checked::before {
+  content: '';
+  width: 10px;
+  height: 5px;
+  margin-top: -2px;
+  border-left: 2px solid var(--surface);
+  border-bottom: 2px solid var(--surface);
+  transform: rotate(-45deg);
+}
+input[type="checkbox"]:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
+input[type="checkbox"]:disabled { opacity: .55; cursor: default; }
+
 .cl-checkwrap {
   flex: 0 0 auto;
   display: inline-flex;
@@ -403,7 +430,6 @@ a { color: inherit; }
 }
 .cl-check {
   margin: 0;
-  accent-color: var(--text);
   cursor: pointer;
 }
 .cl-check:disabled { cursor: default; }
@@ -723,7 +749,6 @@ body.modal-open { overflow: hidden; }
   border-radius: 6px;
 }
 .label-pop-row:hover { background: var(--hover); }
-.label-pop-row input { accent-color: var(--text); }
 .label-pop-name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .label-pop-create {
   display: flex;
@@ -795,7 +820,7 @@ body.modal-open { overflow: hidden; }
 .markdown p { margin: .45em 0; }
 .markdown ul, .markdown ol { margin: .45em 0; padding-left: 1.4em; }
 .markdown li.task { list-style: none; margin-left: -1.2em; }
-.markdown li.task input { margin-right: 6px; accent-color: var(--text); cursor: pointer; vertical-align: -1px; }
+.markdown li.task input { margin-right: 6px; cursor: pointer; vertical-align: -3px; }
 .markdown li.task input:disabled { cursor: default; }
 .markdown blockquote {
   margin: .5em 0;
@@ -1009,6 +1034,33 @@ body.modal-open { overflow: hidden; }
 }
 .btn-primary:hover { background: #1666cf; }
 .btn-primary:disabled { opacity: .6; cursor: default; }
+.btn-primary.danger { background: #d93025; }
+.btn-primary.danger:hover { background: #b3261e; }
+.dialog-backdrop:has(.dialog-ask) { align-items: center; padding-top: 16px; }
+.dialog-ask { max-width: 380px; }
+.dialog-ask .dialog-body { padding: 20px 20px 16px; }
+.ask-text { margin: 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.dialog-ask .dialog-actions { margin-top: 20px; }
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 60;
+  max-width: calc(100% - 32px);
+  padding: 11px 18px;
+  border-radius: 8px;
+  background: #d93025;
+  color: #fff;
+  font-size: 14px;
+  box-shadow: var(--shadow-hover);
+  transform: translate(-50%, 16px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s, transform .2s;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+.login-card input[aria-invalid="true"] { border-color: #d93025; }
+.field-error { color: #d93025; font-size: 13px; margin: -6px 0 0; text-align: left; }
 .dialog-msg { font-size: 13px; margin: 0 0 12px; }
 .dialog-msg.err { color: #d93025; }
 .dialog-msg.ok { color: #188038; }
