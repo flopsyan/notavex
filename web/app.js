@@ -369,7 +369,6 @@ const emptyEl = $('#empty');
 const ICONS = {
   // top bar / nav
   menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
-  logo: '<path d="M5 4h11l3 3v13H5z"/><path d="M9 12l2 2 4-4"/>',
   moon: '<path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.6 6.6 0 0 0 9.8 9.8z"/>',
   sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.2M12 19.8V22M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2 12h2.2M19.8 12H22M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/>',
   logout: '<path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
@@ -400,6 +399,14 @@ const ICONS = {
 };
 
 // icon(name, size) -> inline <svg> string using currentColor.
+// The logo keeps its own colours, so it is not one of the currentColor line icons.
+function brandMark(size) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true" focusable="false">` +
+    '<rect width="120" height="120" rx="26" fill="#5A3E32"/>' +
+    '<path d="M36 88V32L60 88L84 32" fill="none" stroke="#F7D046" stroke-width="14" ' +
+    'stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+
 function icon(name, size = 20) {
   const body = ICONS[name] || '';
   return `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" ` +
@@ -3303,7 +3310,7 @@ function openAccountDialog() {
 
 function paintStaticIcons() {
   navToggle.innerHTML = icon('menu', 22);
-  $('#brand-logo').innerHTML = icon('logo', 24);
+  $('#brand-logo').innerHTML = brandMark(26);
   composerNewList.innerHTML = icon('checklist', 20);
   composerNewNumList.innerHTML = icon('listNumbered', 20);
   composerImageCollapsed.innerHTML = icon('image', 20);
