@@ -14,6 +14,9 @@ import (
 // ErrNotFound is returned when a memo does not exist.
 var ErrNotFound = errors.New("memo not found")
 
+// ErrConflict is returned when an update names a base version that is no longer current.
+var ErrConflict = errors.New("conflict")
+
 // Memo is a single note. Labels are explicit (set by the user), never parsed
 // from the text. Position orders the board: higher sorts first (top).
 //
@@ -39,6 +42,8 @@ type Memo struct {
 	CreatedAt          time.Time  `json:"createdAt"`
 	UpdatedAt          time.Time  `json:"updatedAt"`
 	TrashedAt          *time.Time `json:"trashedAt,omitempty"`
+	// ClientID is set by a client that creates memos offline, so a retried create is not stored twice.
+	ClientID string `json:"clientId,omitempty"`
 }
 
 // snapshot is the on-disk representation of the whole store.
@@ -228,9 +233,11 @@ type NewMemo struct {
 	Labels    []string
 	Checklist bool
 	Images    []string
+	ClientID  string
 }
 
-// Create stores a new memo and returns it.
+// Create stores a new memo and returns it. A ClientID that is already stored
+// returns that memo instead, so a client may safely retry a create.
 func (s *Store) Create(in NewMemo) (*Memo, error) {
 	title := strings.TrimSpace(in.Title)
 	content := strings.TrimSpace(in.Content)
@@ -241,6 +248,14 @@ func (s *Store) Create(in NewMemo) (*Memo, error) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	if in.ClientID != "" {
+		for _, m := range s.memos {
+			if m.ClientID == in.ClientID {
+				return cloneMemo(m), nil
+			}
+		}
+	}
 
 	now := time.Now().UTC()
 	m := &Memo{
@@ -254,6 +269,7 @@ func (s *Store) Create(in NewMemo) (*Memo, error) {
 		Position:  s.maxPosition() + 1,
 		CreatedAt: now,
 		UpdatedAt: now,
+		ClientID:  in.ClientID,
 	}
 	s.memos[m.ID] = m
 	s.nextID++
@@ -267,13 +283,15 @@ func (s *Store) Create(in NewMemo) (*Memo, error) {
 }
 
 // UpdateMemo carries the partially-updatable fields of a memo. Only the non-nil
-// fields are applied.
+// fields are applied. A non-nil BaseUpdatedAt must equal the memo's UpdatedAt,
+// else the update fails with ErrConflict.
 type UpdateMemo struct {
-	Title     *string
-	Content   *string
-	Labels    *[]string
-	Checklist *bool
-	Images    *[]string
+	Title         *string
+	Content       *string
+	Labels        *[]string
+	Checklist     *bool
+	Images        *[]string
+	BaseUpdatedAt *time.Time
 }
 
 // mutate looks up a memo, applies fn to it and persists the store. When fn
@@ -304,6 +322,9 @@ func (s *Store) mutate(id int64, fn func(m *Memo) error) (*Memo, error) {
 // UpdatedAt. The resulting memo must still have a title or content.
 func (s *Store) Update(id int64, in UpdateMemo) (*Memo, error) {
 	return s.mutate(id, func(m *Memo) error {
+		if in.BaseUpdatedAt != nil && !m.UpdatedAt.Equal(*in.BaseUpdatedAt) {
+			return ErrConflict
+		}
 		if in.Title != nil {
 			m.Title = strings.TrimSpace(*in.Title)
 		}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -677,4 +678,50 @@ func equalIDs(a, b []int64) bool {
 		}
 	}
 	return true
+}
+
+func TestUpdateWithStaleBaseConflicts(t *testing.T) {
+	s := newTestStore(t)
+	m := create(t, s, "a")
+	base := m.UpdatedAt
+
+	first := "b"
+	up, err := s.Update(m.ID, UpdateMemo{Title: &first, BaseUpdatedAt: &base})
+	if err != nil {
+		t.Fatalf("update on current base: %v", err)
+	}
+	second := "c"
+	if _, err := s.Update(m.ID, UpdateMemo{Title: &second, BaseUpdatedAt: &base}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("update on stale base: got %v, want ErrConflict", err)
+	}
+	if got, _ := s.Get(m.ID); got.Title != "b" {
+		t.Fatalf("title after conflict = %q, want b", got.Title)
+	}
+	next := up.UpdatedAt
+	if _, err := s.Update(m.ID, UpdateMemo{Title: &second, BaseUpdatedAt: &next}); err != nil {
+		t.Fatalf("update on refreshed base: %v", err)
+	}
+}
+
+func TestCreateWithClientIDIsIdempotent(t *testing.T) {
+	s := newTestStore(t)
+	a, err := s.Create(NewMemo{Title: "x", ClientID: "c1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.Create(NewMemo{Title: "x", ClientID: "c1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.ID != b.ID || s.Count() != 1 {
+		t.Fatalf("retried create stored twice: ids %d/%d, count %d", a.ID, b.ID, s.Count())
+	}
+	c, err := s.Create(NewMemo{Title: "x", ClientID: "c2"})
+	if err != nil || c.ID == a.ID {
+		t.Fatalf("other client id: %v, id %d", err, c.ID)
+	}
+	d, _ := s.Duplicate(a.ID)
+	if d.ClientID != "" {
+		t.Fatalf("duplicate copied the client id %q", d.ClientID)
+	}
 }

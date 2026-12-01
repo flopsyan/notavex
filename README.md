@@ -224,9 +224,9 @@ obtained from `POST /api/login`; the user-management routes require an admin.
 | `POST`   | `/api/users`                | Create a (normal) account (`{username, displayName?, password}`). **Admin only.** |
 | `DELETE` | `/api/users/{id}`           | Remove an account. **Admin only.**   |
 | `GET`    | `/api/memos`                | List notes (`?view=active`/`archived`/`trash`, `?q=`, `?label=`, `?limit=`, `?offset=`). |
-| `POST`   | `/api/memos`                | Create a note (`{title?, content?, color?, labels?, checklist?, images?}`; needs a title, content or image). |
+| `POST`   | `/api/memos`                | Create a note (`{title?, content?, color?, labels?, checklist?, images?, clientId?}`; needs a title, content or image). A `clientId` that already exists returns that note instead of a second one. |
 | `GET`    | `/api/memos/{id}`           | Fetch one note.                      |
-| `PUT`    | `/api/memos/{id}`           | Update fields (`{title?, content?, labels?, checklist?, images?}`). |
+| `PUT`    | `/api/memos/{id}`           | Update fields (`{title?, content?, labels?, checklist?, images?, baseUpdatedAt?}`). With `baseUpdatedAt` older than the note, answers `409` with `{error, memo}`. |
 | `DELETE` | `/api/memos/{id}`           | Permanently delete a note.           |
 | `POST`   | `/api/memos/{id}/pin`       | Pin/unpin (`{pinned}`).              |
 | `POST`   | `/api/memos/{id}/color`     | Set color (`{color}`; `""` = default). |

@@ -406,6 +406,7 @@ func (s *Server) handleCreateMemo(w http.ResponseWriter, r *http.Request) {
 		Labels    []string `json:"labels"`
 		Checklist bool     `json:"checklist"`
 		Images    []string `json:"images"`
+		ClientID  string   `json:"clientId"`
 	}
 	if !readJSON(w, r, &req, maxMemoBody) {
 		return
@@ -426,6 +427,10 @@ func (s *Server) handleCreateMemo(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if len(req.ClientID) > 64 {
+		writeJSONError(w, http.StatusBadRequest, "invalid clientId")
+		return
+	}
 	m, err := s.store.Create(NewMemo{
 		Title:     req.Title,
 		Content:   req.Content,
@@ -433,6 +438,7 @@ func (s *Server) handleCreateMemo(w http.ResponseWriter, r *http.Request) {
 		Labels:    req.Labels,
 		Checklist: req.Checklist,
 		Images:    req.Images,
+		ClientID:  req.ClientID,
 	})
 	if err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
@@ -465,6 +471,8 @@ func (s *Server) handleUpdateMemo(w http.ResponseWriter, r *http.Request) {
 		Labels    *[]string `json:"labels"`
 		Checklist *bool     `json:"checklist"`
 		Images    *[]string `json:"images"`
+		// The updatedAt the client's edit is based on; a newer memo answers 409.
+		BaseUpdatedAt *time.Time `json:"baseUpdatedAt"`
 	}
 	if !readJSON(w, r, &req, maxMemoBody) {
 		return
@@ -484,12 +492,19 @@ func (s *Server) handleUpdateMemo(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	m, err := s.store.Update(id, UpdateMemo{
-		Title:     req.Title,
-		Content:   req.Content,
-		Labels:    req.Labels,
-		Checklist: req.Checklist,
-		Images:    req.Images,
+		Title:         req.Title,
+		Content:       req.Content,
+		Labels:        req.Labels,
+		Checklist:     req.Checklist,
+		Images:        req.Images,
+		BaseUpdatedAt: req.BaseUpdatedAt,
 	})
+	if errors.Is(err, ErrConflict) {
+		if cur, gerr := s.store.Get(id); gerr == nil {
+			writeJSON(w, http.StatusConflict, map[string]any{"error": "conflict", "memo": cur})
+			return
+		}
+	}
 	if err != nil {
 		s.writeStoreError(w, err)
 		return
