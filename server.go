@@ -17,10 +17,12 @@ import (
 const (
 	sessionCookie = "notavex_session"
 	sessionMaxAge = 30 * 24 * time.Hour
-	maxContentLen = 1 << 20 // 1 MiB per memo
-	maxTitleLen   = 1024    // characters in a memo title
-	maxImages     = 12      // images attached to a single memo
-	maxImageBytes = 2 << 20 // 2 MiB per image (base64 data URL length)
+	// A session in use is re-issued once it is this old, so only 30 idle days log a user out.
+	sessionRenewAfter = 24 * time.Hour
+	maxContentLen     = 1 << 20 // 1 MiB per memo
+	maxTitleLen       = 1024    // characters in a memo title
+	maxImages         = 12      // images attached to a single memo
+	maxImageBytes     = 2 << 20 // 2 MiB per image (base64 data URL length)
 	// Upper bound on a create/update request body: content + all images + slack.
 	maxMemoBody = maxContentLen + maxImages*maxImageBytes + 8192
 )
@@ -144,11 +146,26 @@ func (s *Server) staticHandler() http.Handler {
 // (i.e. accounts exist) and the request carries no valid session.
 func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if s.auth.enabled() && s.auth.currentUser(r) == nil {
-			writeJSONError(w, http.StatusUnauthorized, "authentication required")
-			return
+		if s.auth.enabled() {
+			u := s.auth.currentUser(r)
+			if u == nil {
+				writeJSONError(w, http.StatusUnauthorized, "authentication required")
+				return
+			}
+			s.renewSession(w, r, u)
 		}
 		next(w, r)
+	}
+}
+
+// renewSession re-issues the session cookie of u once it is older than sessionRenewAfter.
+func (s *Server) renewSession(w http.ResponseWriter, r *http.Request, u *User) {
+	c, err := r.Cookie(sessionCookie)
+	if err != nil {
+		return
+	}
+	if exp, ok := tokenExpiry(c.Value); ok && time.Until(exp) < sessionMaxAge-sessionRenewAfter {
+		s.setSessionCookie(w, u)
 	}
 }
 
@@ -171,9 +188,13 @@ func (s *Server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 // ---------- pages ----------
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
-	if s.auth.enabled() && s.auth.currentUser(r) == nil {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
-		return
+	if s.auth.enabled() {
+		u := s.auth.currentUser(r)
+		if u == nil {
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			return
+		}
+		s.renewSession(w, r, u)
 	}
 	s.serveFile(w, r, "index.html")
 }

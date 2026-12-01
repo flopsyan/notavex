@@ -144,6 +144,19 @@ func (a *Auth) userFromToken(token string) *User {
 	return u
 }
 
+// tokenExpiry returns the expiry encoded in a token, without checking its signature.
+func tokenExpiry(token string) (time.Time, bool) {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return time.Time{}, false
+	}
+	exp, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return time.Unix(exp, 0), true
+}
+
 // currentUser resolves the account for a request from its session cookie, or nil.
 func (a *Auth) currentUser(r *http.Request) *User {
 	c, err := r.Cookie(sessionCookie)

@@ -158,7 +158,8 @@ Notavex has **no authentication until you create an account** (set
 
 Passwords are kept only as salted PBKDF2 hashes. Sessions are stateless, signed
 cookies (HMAC-SHA256) bound to the user's password hash, so changing a password
-signs that user's other sessions out. Once an account exists the whole app
+signs that user's other sessions out. A session lasts 30 days and is renewed once
+a day while it is in use. Once an account exists the whole app
 requires a login - visitors see only the sign-in screen.
 
 For a home-only setup (LAN, VPN, Tailscale) you can leave it open.
@@ -202,6 +203,7 @@ store.go        the JSON-backed, thread-safe note store
 server.go       HTTP routing and the JSON API
 store_test.go   store unit tests
 auth_test.go    auth / session unit tests
+server_test.go  HTTP-level tests
 web/            embedded single-page UI (HTML/CSS/JS, no build step)
 ```
 
