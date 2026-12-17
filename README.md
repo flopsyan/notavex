@@ -1,5 +1,7 @@
 # Notavex
 
+This project is vibe-coded: the code was written with AI (Claude Code).
+
 A tiny, self-hosted notes app with Markdown support - your own private stream of
 thoughts, tasks and snippets. A **Google Keep-style** board (masonry grid of
 colorful cards) with the Markdown power of
